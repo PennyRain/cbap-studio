@@ -10,6 +10,7 @@ interface Props {
   pool: Question[];
   store: StudyStore;
   update: (updater: (s: StudyStore) => StudyStore) => void;
+  onStudy: (attempts?: number) => void;
 }
 
 type Target = 'question' | 'answer';
@@ -18,7 +19,7 @@ type Target = 'question' | 'answer';
  * ĐỌC TO & SHADOWING: nghe mẫu (TTS) -> tự đọc -> SpeechRecognition (en-US) -> chấm % khớp từng từ.
  * Trình duyệt không hỗ trợ STT (Firefox) hoặc bị từ chối quyền mic -> fallback gõ văn bản, vẫn chấm như cũ.
  */
-export function SpeakMode({ pool, store, update }: Props) {
+export function SpeakMode({ pool, store, update, onStudy }: Props) {
   const [index, setIndex] = useState(0);
   const [targetKind, setTargetKind] = useState<Target>('question');
   const [showVi, setShowVi] = useState(false);
@@ -69,6 +70,7 @@ export function SpeakMode({ pool, store, update }: Props) {
     const text = spokenText;
     if (!text) return;
     const res = wordDiff(target, text);
+    onStudy(1);
     setResult(res);
     setSession((s) => ({ attempts: s.attempts + 1, points: s.points + res.percent }));
     if (best === undefined || res.percent > best) {

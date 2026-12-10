@@ -8,9 +8,10 @@ interface Props {
   pool: Question[];
   store: StudyStore;
   update: (updater: (s: StudyStore) => StudyStore) => void;
+  onStudy: (attempts?: number) => void;
 }
 
-export function QuizMode({ pool, store, update }: Props) {
+export function QuizMode({ pool, store, update, onStudy }: Props) {
   const [index, setIndex] = useState(0);
   const [showVi, setShowVi] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export function QuizMode({ pool, store, update }: Props) {
     if (!q || checked || !selected) return;
     const correct = selected === q.answer;
     update((s) => ({ ...s, quiz: { ...s.quiz, [q.id]: { selected, correct } } }));
+    onStudy(1);
     setSession((prev) => {
       if (prev.counted.has(q.id)) return prev;
       const counted = new Set(prev.counted);
@@ -94,6 +96,18 @@ export function QuizMode({ pool, store, update }: Props) {
             <ViToggle open={showVi} onToggle={() => setShowVi((v) => !v)} />
           </span>
         </div>
+
+        {q.contextEn && (
+          <div className="context-box">
+            <p className="panel-label">Đoạn văn (passage)</p>
+            <p className="whitespace-pre-line text-[15px] leading-relaxed text-slate-700">
+              <GlossaryText text={q.contextEn} />
+            </p>
+            {showVi && q.contextVi && (
+              <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-emerald-800 italic">{q.contextVi}</p>
+            )}
+          </div>
+        )}
 
         <h2 className="mt-4 text-[19px] leading-relaxed font-semibold text-ink sm:text-[21px]">
           <GlossaryText text={q.questionEn} />

@@ -1,0 +1,8 @@
+# Cấu hình tối thiểu cho Supabase CLI. Nếu bạn đã chạy `supabase init` tạo file khác,
+# chỉ cần giữ mục [functions.send-reminders] dưới đây trong file của bạn.
+project_id = "cbap-studio"
+
+[functions.send-reminders]
+# Tự kiểm tra Authorization bên trong hàm: hoặc x-cron-secret (job hẹn giờ),
+# hoặc JWT của chính người dùng để gửi thử cho mình. Vì vậy tắt verify_jwt mặc định.
+verify_jwt = false

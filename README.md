@@ -1,8 +1,24 @@
-# CBAP Studio — Học CBAP bằng tiếng Anh
+# CBAP Studio — Học qua câu hỏi trắc nghiệm (CBAP · Y học · Đời sống · IELTS)
 
-Bản clone + nâng cấp từ [cbap-quiz-practice-2026.web.app](https://cbap-quiz-practice-2026.web.app/):
-cùng bộ câu hỏi (249 câu, nhập từ Google Sheets của bản gốc), nhưng thay vì chỉ làm trắc nghiệm
-rồi đọc bản dịch máy cứng, app luyện **đồng thời tiếng Anh** trên chính các câu CBAP đó.
+Xuất phát từ bản clone [cbap-quiz-practice-2026.web.app](https://cbap-quiz-practice-2026.web.app/),
+nay là một app học tập 365 câu thuộc **4 bộ câu hỏi**, luyện đồng thời ngoại ngữ bằng 5 chế độ
+(trắc nghiệm, điền khuyết, dịch câu, nghe hiểu, đọc to). Hỗ trợ **nhiều người dùng** với đăng nhập
+và **email nhắc học sau 22h** cho người hôm nay chưa học (xem mục Backend ở dưới), giao diện
+responsive cho điện thoại.
+
+## 4 bộ câu hỏi
+
+| Bộ | Số câu | Nội dung |
+|---|---|---|
+| **CBAP / BABOK** | 249 | Câu gốc nhập từ Google Sheets của bản web gốc, kèm giải thích & mã BABOK (xem ghi chú chất lượng dữ liệu ở dưới) |
+| **Y học cơ bản** | 40 | Giải phẫu–sinh lý, dược lý, nhiễm trùng/bệnh lý, lâm sàng–cộng đồng, sơ cứu. *Giáo dục, không phải tư vấn y tế.* |
+| **Tiếng Anh đời sống** | 36 | Giao tiếp, mua sắm, ăn uống, đường đi, sinh hoạt–công nghệ, công việc: tình huống dùng hằng ngày |
+| **Luyện thi IELTS** | 40 | Từ vựng học thuật, ngữ pháp, đọc hiểu (có đoạn văn `contextEn`), nghe/nói/viết |
+
+Mỗi câu của 3 bộ tự soạn nằm ở `src/data/medicine.json`, `daily-life.json`, `ielts.json` theo cùng
+định dạng với CBAP (id toàn cục 1001+/2001+/3001+ để tiến trình không va chạm; vị trí đáp án đúng
+được xáo cố định theo id khi load — xem `normalize()` trong `src/data/packs.ts`). Bộ đang chọn được
+nhớ trong `localStorage`.
 
 ## 5 chế độ luyện
 
@@ -19,14 +35,19 @@ tìm kiếm EN/VI, số câu/phiên (10/20/50/tất cả), trộn câu, và **ch
 
 ## Vì sao chọn Vite + React + TypeScript (deploy free 100%)
 
-Ứng dụng này **không cần backend**: câu hỏi nằm trong file JSON trong repo, tiến trình học lưu
-bằng `localStorage`, giọng nói dùng Web Speech API có sẵn trong trình duyệt (không API key).
+Phần lõi học tập **không cần backend riêng**: câu hỏi nằm trong file JSON trong repo, tiến trình
+học lưu bằng `localStorage`, giọng nói dùng Web Speech API có sẵn trong trình duyệt (không API key).
 Vì vậy một SPA tĩnh là lựa chọn nhẹ và rẻ nhất:
 
 - **Vite + React + TypeScript** — build ra thư mục `dist/` toàn file tĩnh, chạy ở mọi nền tảng free.
-- **Tailwind CSS v4** — giao diện, không cần thêm UI kit.
-- *Không* dùng Next.js/server vì không có SSR, database hay đăng nhập nào cần đến; Next chỉ tăng độ phức tạp khi deploy Pages.
+- **Tailwind CSS v4** — giao diện responsive (đã kiểm tra ở 390px: không tràn ngang, vùng chạm ≥44px, ô nhập ≥16px để iOS không tự zoom).
 - `base: './'` trong `vite.config.ts` giúp cùng một bản build chạy được cả ở domain gốc lẫn subpath (GitHub Pages).
+
+**Ngoại lệ duy nhất — nhắc email đa người dùng** — cần một backend nhỏ để (1) biết bạn là ai,
+(2) biết hôm nay bạn đã học hay chưa ở bất kỳ thiết bị nào, (3) có nơi chạy lúc 22h kể cả khi bạn
+không mở app. Phần này dùng **Supabase (free tier) + Resend (free tier)** và là **tuỳ chọn**:
+chưa cấu hình thì app tự chạy offline một người dùng như trước, nút chuông sẽ hướng dẫn cấu hình.
+Chi tiết từng bước ở mục [Backend & email nhắc học](#backend--email-nhắc-học-supabase--resend) bên dưới.
 
 ### Deploy free — chọn 1 trong các cách sau
 
@@ -64,6 +85,56 @@ npm run preview    # xem thử bản build
 
 > Tính năng **đọc to (micro)** chỉ hoạt động khi trang chạy ở `https://` hoặc `http://localhost`
 > (quy định bảo mật của trình duyệt về micro). Khi deploy lên Vercel/Netlify/Cloudflare/GitHub Pages đều là HTTPS nên dùng được ngay.
+
+## Backend & email nhắc học (Supabase + Resend)
+
+Mô hình hoạt động:
+
+```
+Người học làm bài (bất kỳ thiết bị nào)
+  -> RPC record_activity() cộng lượt vào daily_activity(user_id, ngày địa phương)   [chỉ khi đã đăng nhập]
+GitHub Actions cron mỗi giờ
+  -> POST Edge Function send-reminders (header x-cron-secret)
+       -> từng profile: nếu giờ địa phương >= 22h VÀ hôm nay chưa có lượt nào
+          VÀ chưa gửi hôm nay (unique ở reminder_logs)
+          -> gửi email qua Resend, ghi log sent/failed
+```
+
+Chưa đăng nhập / chưa cấu hình Supabase: hoạt động chỉ ghi ở `localStorage` của thiết bị đó —
+khi ấy hệ thống 22h không nhìn thấy bạn, nên sẽ không nhắc (đúng thiết kế: không có tài khoản thì không có email để gửi).
+
+### Cài đặt (một lần, toàn bộ free)
+
+1. **Tạo Supabase project** tại [supabase.com](https://supabase.com) (gói free; lưu ý project free có thể bị tạm dừng sau thời gian không hoạt động — mở lại project trong dashboard là chạy tiếp).
+2. Vào **SQL Editor**, dán toàn bộ `supabase/schema.sql` và Run. File gồm: bảng `profiles`, `daily_activity`, `reminder_logs` (unique chống gửi trùng), RLS theo từng người dùng, trigger tự tạo profile khi đăng ký, và RPC `record_activity`.
+3. **Authentication**: giữ nguyên nhà cung cấp Email đã bật sẵn. Muốn bỏ bước bấm link xác nhận email khi đăng ký thì tắt "Confirm email" trong Authentication settings (đổi lại dễ bị đăng ký bằng email sai — cân nhắc kỹ).
+4. Lấy **Project URL** và **anon key** (Settings → API) → đặt lên hosting frontend:
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (xem `.env.example`), rồi redeploy.
+5. **Resend**: tạo tài khoản ở [resend.com](https://resend.com) (free 3.000 email/tháng), tạo API key.
+   - Gửi thử: dùng sẵn `onboarding@resend.dev` — chỉ gửi được tới email chủ tài khoản Resend.
+   - Gửi cho người dùng thật: verify một domain của bạn trong Resend rồi đặt `REMINDER_FROM="CBAP Studio <nhac@domain-cua-ban>"`.
+6. **Deploy Edge Function** bằng Supabase CLI (máy bạn đã có Node; cài thêm CLI theo [hướng dẫn chính thức](https://supabase.com/docs/guides/cli)):
+
+   ```bash
+   supabase link --project-ref <ref-cua-ban>
+   supabase secrets set CRON_SECRET=<chuoi-bi-mat-tu-chon>
+   supabase secrets set RESEND_API_KEY=re_...
+   supabase secrets set REMINDER_FROM="CBAP Studio <onboarding@resend.dev>"
+   supabase secrets set APP_URL=https://ten-app-cua-ban.vercel.app
+   supabase functions deploy send-reminders
+   ```
+
+   `SUPABASE_URL` và `SERVICE_ROLE_KEY` được Supabase tự bơm vào Edge Function; tuyệt đối không đưa service role key lên frontend.
+7. **Lịch chạy mỗi giờ**: workflow `.github/workflows/reminders.yml` đã có sẵn trong repo.
+   Vào GitHub → Settings → Secrets and variables → Actions, thêm 3 secrets:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `REMINDER_CRON_SECRET` (trùng giá trị `CRON_SECRET` ở bước 6).
+   Workflow cron (`0 * * * *`) tự chạy sau khi push; lưu ý cron của GitHub có thể trễ ít phút nhưng vẫn trong buổi tối.
+8. **Kiểm thử**: đăng ký 2 tài khoản bằng nút chuông trên app. Tài khoản A làm vài câu, tài khoản B không làm gì.
+   Ở thời điểm ≥22h theo múi giờ của họ, chỉ B nhận email. Muốn thử ngay không chờ 22h: đăng nhập → bấm **"Gửi thử email nhắc cho tôi"**
+   (hàm gửi bỏ qua kiểm tra giờ/đã học, chỉ gửi cho chính bạn). Nếu backend trả `reason: "no_provider"` nghĩa là chưa đặt `RESEND_API_KEY` (dry-run).
+
+Ghi chú: email chỉ gửi tối đa **1 lần/người/ngày** kể cả khi cron chạy trùng (unique constraint là lưới chặn cuối).
+Người dùng tắt/bật nhắc và đổi múi giờ/email nhận nhắc trong modal tài khoản — 22h luôn tính theo múi giờ họ chọn, không theo máy chủ.
 
 ## Giới hạn trình duyệt của giọng nói
 
@@ -126,15 +197,23 @@ bấm xem nghĩa, ưu tiên chỗ trống ở chế độ Điền khuyết, và 
 
 ```
 src/
-  App.tsx                  # header, tabs 5 chế độ, bộ lọc phiên, thống kê
-  data/questions.json      # 249 câu (sinh bởi script import)
+  App.tsx                  # header, chọn bộ câu hỏi, tabs 5 chế độ, bộ lọc, thống kê, đăng nhập
+  data/questions.json      # 249 câu CBAP (sinh bởi script import)
+  data/medicine.json       # 40 câu Y học   |  daily-life.json  # 36 câu Đời sống
+  data/ielts.json          # 40 câu IELTS (kèm passage cho Reading)
+  data/packs.ts            # registry 4 bộ câu hỏi + xáo vị trí đáp án cho bộ tự soạn
   data/glossary.ts         # thuật ngữ BABOK
   lib/text.ts              # chấm từ (LCS), điền khuyết, bao phủ thuật ngữ, tách câu
   lib/speech.ts            # TTS + SpeechRecognition (Web Speech API)
   lib/translate.ts         # dịch giải thích EN->VI theo yêu cầu + cache
   lib/store.ts             # tiến trình học trong localStorage
+  lib/supabase.ts          # client Supabase (tuỳ chọn) + cấu hình nhắc email
+  lib/activity.ts          # ghi nhận "đã học hôm nay": local + RPC record_activity
   modes/                   # QuizMode, ClozeMode, TranslateMode, ListenMode, SpeakMode
-  components/              # GlossaryText, panel giải thích, điều hướng phiên, icon
+  components/              # GlossaryText, panel giải thích, điều hướng phiên, icon, AuthModal
+supabase/schema.sql        # bảng profiles/daily_activity/reminder_logs + RLS + RPC
+supabase/functions/send-reminders/index.ts   # job 22h: lọc người chưa học -> gửi email Resend
+.github/workflows/reminders.yml              # cron mỗi giờ gọi Edge Function
 shared/refine-vi.js        # từ điển chuẩn hoá thuật ngữ VI (dùng chung cho import + runtime)
 scripts/import-questions.mjs
 ```
@@ -143,7 +222,7 @@ scripts/import-questions.mjs
 
 - **Timed exam**: bấm giờ kiểu thi thật (CBAP: 120 câu/4 giờ) với nút đánh dấu câu để xem lại.
 - **Spaced repetition**: lên lịch ôn câu sai/câu điền khuyết sai theo khoảng cách giãn (SM-2/FSRS) thay vì chỉ "chỉ câu sai".
-- **Đồng bộ tiến trình** nhiều thiết bị: cần backend nhẹ (vd Supabase free) + đăng nhập — phần localStorage hiện tại đã tách sẵn trong `lib/store.ts` để thay thế.
+- **Đồng bộ tiến trình** nhiều thiết bị: hoạt động theo ngày đã đồng bộ qua Supabase khi đăng nhập (phục vụ nhắc email); đồng bộ toàn bộ đáp án/bản dịch giữa các thiết bị là bước tiếp theo có thể làm trên cùng hạ tầng đó.
 - **Chấm phát âm sâu hơn**: điểm % hiện tại đo độ khớp từ với transcript, không đo ngữ điệu/âm vị; muốn đo chi tiết cần dịch vụ trả phí (vd Azure Speech) — không đưa vào bản free này.
 - **PWA/offline**: cài đặt như app và học không mạng (phần trắc nghiệm/điền khuyết đã offline-ready vì dữ liệu nằm trong bundle).
 

@@ -9,12 +9,13 @@ interface Props {
   pool: Question[];
   store: StudyStore;
   update: (updater: (s: StudyStore) => StudyStore) => void;
+  onStudy: (attempts?: number) => void;
 }
 
 type Direction = 'en2vi' | 'vi2en';
 type Source = 'question' | 'answer';
 
-export function TranslateMode({ pool, store, update }: Props) {
+export function TranslateMode({ pool, store, update, onStudy }: Props) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<Direction>('en2vi');
   const [source, setSource] = useState<Source>('question');
@@ -60,6 +61,7 @@ export function TranslateMode({ pool, store, update }: Props) {
   };
 
   const selfGrade = (g: 'good' | 'bad') => {
+    if (!grade) onStudy(1);
     setGrade(g);
     setSession((s) => ({ done: s.done + (grade ? 0 : 1), good: s.good + (g === 'good' && !grade ? 1 : grade === 'bad' && g === 'good' ? 1 : grade === 'good' && g === 'bad' ? -1 : 0) }));
   };

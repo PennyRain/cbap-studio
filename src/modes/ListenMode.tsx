@@ -10,12 +10,13 @@ interface Props {
   pool: Question[];
   store: StudyStore;
   update: (updater: (s: StudyStore) => StudyStore) => void;
+  onStudy: (attempts?: number) => void;
 }
 
 type SubMode = 'mcq' | 'dictation';
 const RATES = [0.8, 0.95, 1.1] as const;
 
-export function ListenMode({ pool, store, update }: Props) {
+export function ListenMode({ pool, store, update, onStudy }: Props) {
   const [index, setIndex] = useState(0);
   const [sub, setSub] = useState<SubMode>('mcq');
   const [rate, setRate] = useState<number>(0.95);
@@ -71,11 +72,13 @@ export function ListenMode({ pool, store, update }: Props) {
     if (!q || !selected || checkedMcq) return;
     const correct = selected === q.answer;
     update((s) => ({ ...s, quiz: { ...s.quiz, [q.id]: { selected, correct } } }));
+    onStudy(1);
     setSession((s) => ({ ...s, done: s.done + 1, mcqCorrect: s.mcqCorrect + (correct ? 1 : 0) }));
     setShowTranscript(true);
   };
 
   const checkDictation = () => {
+    onStudy(1);
     const res = wordDiff(targetSentence, dictation);
     setDictationResult(res);
     setSession((s) => ({ ...s, dictationTotal: s.dictationTotal + 1, dictationPoints: s.dictationPoints + res.percent }));
@@ -162,6 +165,11 @@ export function ListenMode({ pool, store, update }: Props) {
             <p className="text-[17px] leading-relaxed font-medium whitespace-pre-line text-ink">
               {sub === 'dictation' ? <GlossaryText text={targetSentence} /> : <GlossaryText text={q.questionEn} />}
             </p>
+            {q.contextEn && sub !== 'dictation' && (
+              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-slate-600 italic">
+                <GlossaryText text={q.contextEn} />
+              </p>
+            )}
             <ViReference
               questionId={q.id}
               textVi={q.questionVi}

@@ -177,6 +177,7 @@ for (const row of rows) {
 
   const q = {
     id,
+    packId: 'cbap',
     questionEn,
     questionVi: refineVietnamese(cleanText(cell(row, 8))),
     options,

@@ -1,0 +1,34 @@
+name: Email nhắc học sau 22h (cron)
+
+# GitHub Actions chạy theo giờ UTC. Mỗi giờ, workflow gọi Edge Function
+# send-reminders của Supabase; chính hàm đó tự lọc theo múi giờ của từng người:
+# chỉ những ai đang >= 22:00 giờ địa phương và hôm nay chưa học mới nhận email,
+# và tối đa 1 email/ngày/người (unique ở bảng reminder_logs).
+# Lưu ý: cron của GitHub có thể trễ vài phút tới vài chục phút, vẫn nằm trong
+# cửa sổ buổi tối của người dùng nên không bị sót (đã học thì hàm tự bỏ qua).
+
+on:
+  schedule:
+    - cron: '0 * * * *' # mỗi giờ
+  workflow_dispatch: {} # cho phép bấm chạy thử thủ công trong tab Actions
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gọi Edge Function send-reminders
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          REMINDER_CRON_SECRET: ${{ secrets.REMINDER_CRON_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$REMINDER_CRON_SECRET" ]; then
+            echo "::warning::Chưa đặt secrets SUPABASE_URL / SUPABASE_ANON_KEY / REMINDER_CRON_SECRET trong Settings > Secrets > Actions — bỏ qua."
+            exit 0
+          fi
+          curl -fsS -X POST "$SUPABASE_URL/functions/v1/send-reminders" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $REMINDER_CRON_SECRET" \
+            -d '{}'
+          echo

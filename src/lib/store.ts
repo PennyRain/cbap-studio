@@ -7,6 +7,8 @@ export const EMPTY_STORE: StudyStore = {
   myTranslations: {},
   flaggedVi: {},
   explanationViCache: {},
+  selectedPack: 'cbap',
+  activityDays: {},
 };
 
 const KEY = 'cbap-studio:v1';

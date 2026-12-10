@@ -14,11 +14,12 @@ interface Props {
   pool: Question[];
   store: StudyStore;
   update: (updater: (s: StudyStore) => StudyStore) => void;
+  onStudy: (attempts?: number) => void;
 }
 
 type Source = 'question' | 'answer';
 
-export function ClozeMode({ pool, store, update }: Props) {
+export function ClozeMode({ pool, store, update, onStudy }: Props) {
   const [index, setIndex] = useState(0);
   const [source, setSource] = useState<Source>('question');
   const [blankCount, setBlankCount] = useState(2);
@@ -69,6 +70,7 @@ export function ClozeMode({ pool, store, update }: Props) {
   const doCheck = () => {
     if (!plan.blanks.length) return;
     setChecked(true);
+    onStudy(plan.blanks.length);
     setSession((s) => ({
       blanks: s.blanks + plan.blanks.length,
       correct: s.correct + correctCount,

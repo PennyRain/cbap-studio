@@ -579,3 +579,86 @@ body::before {
   font-weight: 800;
   color: #171a26;
 }
+
+/* ---------- Đoạn văn đọc hiểu (IELTS Reading) ---------- */
+
+.context-box {
+  margin-top: 1rem;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0284c7;
+  padding: 0.9rem 1.05rem;
+}
+
+/* ---------- Modal rộng (đăng nhập / nhắc email) ---------- */
+
+.modal-card-wide {
+  max-width: 560px;
+  text-align: left;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+/* ---------- Responsive mobile ---------- */
+
+/* Ẩn theo breakpoint cho các phần tử đã có class tự định nghĩa (vd .badge đặt display riêng,
+   xung đột với utility `hidden` trong @layer của Tailwind nên cần luật riêng không qua layer) */
+@media (max-width: 639.98px) {
+  .hide-below-sm { display: none !important; }
+}
+@media (max-width: 767.98px) {
+  .hide-below-md { display: none !important; }
+}
+@media (max-width: 1023.98px) {
+  .hide-below-lg { display: none !important; }
+}
+
+/* Mục tiêu chạm đủ lớn trên điện thoại (Apple HIG ~44px) */
+@media (pointer: coarse) {
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger {
+    min-height: 44px;
+  }
+  .btn-nav {
+    min-height: 44px;
+    padding-right: 1.1rem;
+    padding-left: 1.1rem;
+  }
+  .segmented > button {
+    min-height: 42px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .option-card {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+}
+
+/* Chữ >= 16px trong ô nhập để iOS không tự phóng to khi focus, và dễ gõ trên mobile */
+@media (max-width: 640px) {
+  .input-control {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .input-textarea {
+    font-size: 16px;
+  }
+  .cloze-input {
+    font-size: 1.05rem;
+  }
+  /* Ô điền khuyết không tràn màn hình hẹp */
+  .cloze-input {
+    max-width: 42vw;
+  }
+  .listen-play {
+    width: 60px;
+    height: 60px;
+  }
+  .modal-card {
+    padding: 1.25rem;
+    border-radius: 24px;
+  }
+}
